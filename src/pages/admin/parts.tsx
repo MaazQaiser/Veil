@@ -180,7 +180,20 @@ export function ChoiceCard({
 }
 
 /** A small labelled drop-down for the filters that sit at the right of a page header. */
-export function FilterSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
+export function FilterSelect({
+  label,
+  value,
+  onChange,
+  children,
+  className,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+  /** For a width, when the longest option would make the drop-down wider than the page wants. */
+  className?: string;
+}) {
   return (
     <label className="block">
       <span className="mb-1 block text-caption font-medium text-muted">{label}</span>
@@ -188,7 +201,7 @@ export function FilterSelect({ label, value, onChange, children }: { label: stri
         <select
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-10 appearance-none rounded-xl border border-border bg-surface pl-3.5 pr-9 text-body-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+          className={cn("h-10 appearance-none rounded-xl border border-border bg-surface pl-3.5 pr-9 text-body-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70", className)}
         >
           {children}
         </select>

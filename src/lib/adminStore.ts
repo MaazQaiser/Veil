@@ -34,6 +34,7 @@ const KEYS = {
   audit: "vael_admin_audit_v1",
   status: "vael_admin_account_status_v1",
   guides: "vael_admin_guides_v1",
+  education: "vael_admin_education_v1",
   help: "vael_admin_help_v1",
   pages: "vael_admin_pages_v1",
   returned: "vael_admin_founding_returned_v1",
@@ -653,6 +654,89 @@ export function seedAdminGuides(nowMs = Date.now()) {
   const current = getGuides();
   write(KEYS.guides, [sample(1, "published", 14), sample(2, "draft", 6), sample(3, "archived", 25), ...current.filter((item) => !item.id.startsWith("guide_demo_"))]);
   localStorage.setItem(GUIDES_SEEDED, "1");
+}
+
+/* ------------------------------------------------------------------ education */
+
+export type EducationStatus = "pending" | "approved" | "rejected";
+
+/** A college that has asked to be part of Vael, in the words of the person who asked. */
+export type EducationRequest = {
+  id: string;
+  college: string;
+  dean: string;
+  /** The person's job title, such as "Dean of Construction Management". */
+  title: string;
+  email: string;
+  phone: string;
+  submittedAt: string;
+  status: EducationStatus;
+  /** When it was approved or rejected. */
+  decidedAt: string;
+  /** Why it was rejected, or a note on the decision. Kept for the record. */
+  note: string;
+};
+
+export const EDUCATION_NOTE_MAX = 1000;
+
+export function educationRequests(): EducationRequest[] {
+  return read<EducationRequest[]>(KEYS.education, []);
+}
+
+/** Approves or rejects a request. Either can be changed later by choosing the other. */
+export function decideEducation(id: string, status: "approved" | "rejected", note = "") {
+  const text = note.trim();
+  if (text.length > EDUCATION_NOTE_MAX) throw new Error(`Keep the note under ${EDUCATION_NOTE_MAX.toLocaleString("en-US")} characters.`);
+  const all = educationRequests();
+  const item = all.find((row) => row.id === id);
+  if (!item) throw new Error("This request is no longer on the list.");
+  write(KEYS.education, all.map((row) => (row.id === id ? { ...row, status, decidedAt: nowIso(), note: text } : row)));
+  logAdminAction(status === "approved" ? "Approved a college" : "Rejected a college", `${item.college} · ${item.dean}${text ? ` · ${text}` : ""}`);
+}
+
+const EDUCATION_SEEDED = "vael_admin_demo_education_v2";
+
+/** Fourteen sample requests, once, so the Education page shows a real queue. Their ids start with edu_demo_ so they can be taken out again. */
+export function seedAdminEducation(nowMs = Date.now()) {
+  if (typeof localStorage === "undefined" || localStorage.getItem(EDUCATION_SEEDED)) return;
+  const day = 86400000;
+  const rows: [string, string, string, string, string, number, EducationStatus][] = [
+    ["Lakeshore Technical College", "Dr. Marian Okoye", "Dean of Trades and Technology", "m.okoye@lakeshore.example", "(407) 555-0121", 38, "approved"],
+    ["Ridgeview Community College", "Daniel Hartwell", "Dean of Construction Management", "d.hartwell@ridgeview.example", "(813) 555-0144", 34, "approved"],
+    ["Northfield Institute of Construction", "Priya Raman", "Associate Dean of Building Sciences", "p.raman@northfield.example", "(305) 555-0173", 29, "rejected"],
+    ["Cypress Bay State College", "Dr. Thomas Lindqvist", "Dean of Business and Logistics", "t.lindqvist@cypressbay.example", "(904) 555-0108", 26, "approved"],
+    ["Harborpoint University", "Dr. Amelia Castellano", "Dean of Engineering", "a.castellano@harborpoint.example", "(850) 555-0156", 22, "pending"],
+    ["Pinecrest Career Institute", "Marcus Whitfield", "Director of Skilled Trades", "m.whitfield@pinecrest.example", "(352) 555-0132", 19, "pending"],
+    ["Summit Ridge College", "Dr. Naomi Adeyemi", "Dean of Applied Sciences", "n.adeyemi@summitridge.example", "(561) 555-0189", 17, "pending"],
+    ["Bayfront Media College", "Julian Park", "Dean of Media and Technology", "j.park@bayfront.example", "(727) 555-0117", 15, "pending"],
+    ["Greenfield Agricultural College", "Dr. Helen Brandt", "Dean of Land and Equipment Studies", "h.brandt@greenfield.example", "(386) 555-0162", 12, "rejected"],
+    ["Meridian Community College", "Carlos Mendoza", "Associate Dean of Trucking and Transport", "c.mendoza@meridian.example", "(239) 555-0195", 10, "pending"],
+    ["Oakhaven College of Health", "Dr. Priscilla Nwosu", "Dean of Nursing and Healthcare", "p.nwosu@oakhaven.example", "(941) 555-0127", 8, "pending"],
+    ["Southgate Polytechnic", "Evan Kowalczyk", "Dean of Real Estate and Property", "e.kowalczyk@southgate.example", "(772) 555-0141", 5, "pending"],
+    ["Westbrook Business School", "Dr. Ingrid Solheim", "Dean of Legal and Finance Studies", "i.solheim@westbrook.example", "(321) 555-0184", 3, "rejected"],
+    ["Eastport Technical Institute", "Rashid Mahmood", "Director of Commercial Facilities Programs", "r.mahmood@eastport.example", "(954) 555-0113", 1, "pending"],
+  ];
+  const have = educationRequests();
+  const made = rows.map(([college, dean, title, email, phone, daysAgo, status], index): EducationRequest => {
+    const id = `edu_demo_${index + 1}`;
+    const kept = have.find((item) => item.id === id);
+    // Sample requests already on this device keep what was decided on them. Only their details are refreshed.
+    if (kept) return { ...kept, college, dean, title, email, phone };
+    return {
+      id,
+      college,
+      dean,
+      title,
+      email,
+      phone,
+      submittedAt: new Date(nowMs - daysAgo * day).toISOString(),
+      status,
+      decidedAt: status === "pending" ? "" : new Date(nowMs - Math.max(0, daysAgo - 2) * day).toISOString(),
+      note: status === "rejected" ? (index === 2 ? "No accredited program in the trades we cover yet." : index === 8 ? "Could not confirm the dean's role with the college." : "Duplicate of an earlier request.") : "",
+    };
+  });
+  write(KEYS.education, [...made, ...have.filter((item) => !item.id.startsWith("edu_demo_"))]);
+  localStorage.setItem(EDUCATION_SEEDED, "1");
 }
 
 /* ------------------------------------------------------------------ help and services */

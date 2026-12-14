@@ -411,6 +411,11 @@ export function removeAdminDemo() {
   const savedGuides = readJson<{ id: string }[] | null>("vael_admin_guides_v1", null);
   if (savedGuides) writeJson("vael_admin_guides_v1", savedGuides.filter((item) => !item.id.startsWith("guide_demo_")));
   localStorage.removeItem("vael_admin_demo_guides_v1");
+  // Sample college requests go too.
+  const savedEducation = readJson<{ id: string }[] | null>("vael_admin_education_v1", null);
+  if (savedEducation) writeJson("vael_admin_education_v1", savedEducation.filter((item) => !item.id.startsWith("edu_demo_")));
+  localStorage.removeItem("vael_admin_demo_education_v1");
+  localStorage.removeItem("vael_admin_demo_education_v2");
   removeSampleCxReports();
   localStorage.removeItem(KEYS.members);
   localStorage.removeItem(KEYS.done);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createAccount, getAccounts } from "./accounts";
-import { adminDashboard, adminOverview, adminReports, foundingRows, getGuides, memberPhoto, memberVaels, saveGuide, seedAdminGuides, subjectPhoto } from "./adminStore";
+import { adminDashboard, adminOverview, adminReports, decideEducation, educationRequests, foundingRows, getGuides, memberPhoto, memberVaels, saveGuide, seedAdminEducation, seedAdminGuides, subjectPhoto } from "./adminStore";
 import { removeAdminDemo, seedAdminDemo } from "./adminDemo";
 import { fileReport } from "./cxProjectStore";
 
@@ -129,5 +129,32 @@ describe("sample data for the admin demo", () => {
       expect(times).toEqual([...times].sort((a, b) => b - a));
     }
     expect(memberVaels("realone")).toEqual([]);
+  });
+
+  it("adds a queue of college requests once, lets each be approved or rejected, and takes them out with the rest", () => {
+    seedAdminEducation();
+    seedAdminEducation();
+    const list = educationRequests();
+    expect(list).toHaveLength(14);
+    expect(new Set(list.map((item) => item.status))).toEqual(new Set(["pending", "approved", "rejected"]));
+    expect(list.every((item) => item.college && item.dean && item.title && item.email.includes("@") && item.phone)).toBe(true);
+    const waiting = list.find((item) => item.status === "pending")!;
+    decideEducation(waiting.id, "approved");
+    expect(educationRequests().find((item) => item.id === waiting.id)?.status).toBe("approved");
+    decideEducation(waiting.id, "rejected", "  Not a real college.  ");
+    expect(educationRequests().find((item) => item.id === waiting.id)).toMatchObject({ status: "rejected", note: "Not a real college." });
+    expect(() => decideEducation("nope", "approved")).toThrow(/no longer/);
+    expect(() => decideEducation(waiting.id, "rejected", "x".repeat(1001))).toThrow(/1,000/);
+    // Short emails, so they fit a table cell.
+    expect(Math.max(...educationRequests().map((item) => item.email.length))).toBeLessThanOrEqual(34);
+    // A device that already holds the older, longer sample emails gets the short ones, and keeps its decisions.
+    const first = educationRequests()[0];
+    decideEducation(first.id, "rejected", "kept");
+    localStorage.setItem("vael_admin_education_v1", JSON.stringify(educationRequests().map((item) => (item.id === first.id ? { ...item, email: "a.very.long.old.address@lakeshoretech.example.org" } : item))));
+    localStorage.removeItem("vael_admin_demo_education_v2");
+    seedAdminEducation();
+    expect(educationRequests().find((item) => item.id === first.id)).toMatchObject({ email: "m.okoye@lakeshore.example", status: "rejected", note: "kept" });
+    removeAdminDemo();
+    expect(educationRequests()).toEqual([]);
   });
 });

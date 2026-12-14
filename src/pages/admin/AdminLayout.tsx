@@ -4,13 +4,14 @@ import {
   IconBookmark,
   IconDocument,
   IconFlag,
+  IconGraduation,
   IconGrid,
   IconLifebuoy,
   IconShield,
   IconUsers,
 } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
-import { adminOverview, seedAdminGuides, adminSignOut, isAdminSignedIn } from "@/lib/adminStore";
+import { adminOverview, seedAdminEducation, seedAdminGuides, adminSignOut, isAdminSignedIn } from "@/lib/adminStore";
 import { seedAdminDemo, seedAdminStaff } from "@/lib/adminDemo";
 import { Toast } from "@/components/ui/feedback";
 import { dismissToast, useToasts } from "@/lib/adminToast";
@@ -22,6 +23,7 @@ const NAV = [
   { to: "/admin", label: "Overview", icon: IconGrid, end: true },
   { to: "/admin/reports", label: "Reports", icon: IconFlag, badge: true },
   { to: "/admin/founding", label: "Founding", icon: IconBookmark },
+  { to: "/admin/education", label: "Education", icon: IconGraduation },
   { to: "/admin/resources", label: "Resources", icon: IconDocument },
   { to: "/admin/help", label: "Help and services", icon: IconLifebuoy },
   { to: "/admin/accounts", label: "Members", icon: IconUsers },
@@ -37,6 +39,7 @@ export function AdminLayout() {
       seedAdminDemo();
       seedAdminStaff();
       seedAdminGuides();
+      seedAdminEducation();
     }
   }, []);
   const { theme, toggleTheme } = useTheme();
