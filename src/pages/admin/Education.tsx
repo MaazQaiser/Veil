@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/controls";
+import { Avatar } from "@/components/ui/avatar";
 import { IconCheck, IconClose } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/menu";
 import { Dialog } from "@/components/ui/overlays";
@@ -9,7 +10,8 @@ import { EDUCATION_NOTE_MAX, decideEducation, educationRequests, type EducationR
 import { formatDate } from "@/lib/time";
 import { useAdmin } from "@/lib/useAdmin";
 import { CARD } from "./gauges";
-import { AdminPageHeader, EmptyPanel, FilterSelect, Pagination, StatusPill, TabBar } from "./parts";
+import { AdminPageHeader, Detail, EmptyPanel, FilterSelect, Pagination, StatusPill, TabBar } from "./parts";
+import { SideSheet } from "./SideSheet";
 
 type Tab = "all" | EducationStatus;
 
@@ -36,7 +38,11 @@ export function AdminEducationPage() {
   const [rejecting, setRejecting] = useState<EducationRequest | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  // The college shown in the side panel. It stays set while the panel slides out, so the panel does not go blank on the way.
+  const [viewing, setViewing] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
   const all = educationRequests();
+  const viewed = all.find((item) => item.id === viewing);
   const wanted = query.trim().toLowerCase();
   const titles = [...new Set(all.map((item) => item.title))].sort((a, b) => a.localeCompare(b));
   // The search and the title filter narrow the tabs and their counts too, so what a tab says is what the table shows.
@@ -54,6 +60,11 @@ export function AdminEducationPage() {
   useEffect(() => setPage(1), [tab, title, wanted, order]);
   const current = Math.min(page, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)));
   const pageRows = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+
+  function show(id: string) {
+    setViewing(id);
+    setSheetOpen(true);
+  }
 
   function approve(item: EducationRequest) {
     try {
@@ -145,9 +156,22 @@ export function AdminEducationPage() {
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {pageRows.map((item) => (
-                  <tr key={item.id} className="hover:bg-surface-muted/50">
+                  <tr
+                    key={item.id}
+                    tabIndex={0}
+                    onClick={() => show(item.id)}
+                    onKeyDown={(event) => {
+                      // Only the row itself: Enter on one of its buttons does that button's job.
+                      if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                        event.preventDefault();
+                        show(item.id);
+                      }
+                    }}
+                    aria-label={`Open the details of ${item.dean}, ${item.college}`}
+                    className="cursor-pointer motion-safe:transition-colors hover:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/70"
+                  >
                     <td className="max-w-[17rem] px-5 py-2">
-                      <span className="block truncate font-medium text-foreground" title={item.college}>
+                      <span className="block truncate font-medium text-foreground hover:underline" title={item.college}>
                         {item.college}
                       </span>
                     </td>
@@ -155,11 +179,12 @@ export function AdminEducationPage() {
                       <span className="block truncate text-foreground/90">{item.dean}</span>
                     </td>
                     <td className="max-w-[18rem] px-3 py-2">
-                      <a href={`mailto:${item.email}`} className="block truncate text-foreground/90 hover:underline">
+                      <a
+                        href={`mailto:${item.email}`}
+                        onClick={(event) => event.stopPropagation()}
+                        className="block truncate text-foreground/90 hover:underline"
+                      >
                         {item.email}
-                      </a>
-                      <a href={`tel:${item.phone.replace(/[^\d+]/g, "")}`} className="block text-caption text-muted hover:underline">
-                        {item.phone}
                       </a>
                     </td>
                     <td className="px-3 py-2">
@@ -167,7 +192,7 @@ export function AdminEducationPage() {
                         <StatusPill tone={STATUS[item.status].tone}>{STATUS[item.status].label}</StatusPill>
                       </span>
                     </td>
-                    <td className="px-5 py-2">
+                    <td className="px-5 py-2" onClick={(event) => event.stopPropagation()}>
                       {/* Both choices look the same on every row. The one that matches the current decision does nothing when pressed, and its tooltip says so. Green and red show only on hover. */}
                       <span className="flex items-center justify-end gap-2">
                         <Tooltip label={item.status === "approved" ? "Already approved" : "Approve"}>
@@ -209,6 +234,33 @@ export function AdminEducationPage() {
         </section>
       )}
 
+      <SideSheet
+        open={sheetOpen}
+        // Escape closes the reject question on top first, not the panel under it.
+        onClose={() => {
+          if (!rejecting) setSheetOpen(false);
+        }}
+        title="Dean details"
+        footer={
+          viewed ? (
+            <>
+              {viewed.status !== "rejected" ? (
+                <Button type="button" variant="outline" onClick={() => setRejecting(viewed)}>
+                  Reject
+                </Button>
+              ) : null}
+              {viewed.status !== "approved" ? (
+                <Button type="button" onClick={() => approve(viewed)}>
+                  Approve
+                </Button>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      >
+        {viewed ? <DeanDetails item={viewed} /> : null}
+      </SideSheet>
+
       <Dialog
         open={Boolean(rejecting)}
         onClose={closeReject}
@@ -241,5 +293,50 @@ export function AdminEducationPage() {
         {error ? <p className="mt-2 text-body-sm text-destructive">{error}</p> : null}
       </Dialog>
     </>
+  );
+}
+
+/** The dean and the college behind one request: who they are, how to reach them, and what was decided. */
+function DeanDetails({ item }: { item: EducationRequest }) {
+  // "Dr." is not part of the name when it is shown as initials.
+  const plainName = item.dean.replace(/^(dr|prof)\.?\s+/i, "");
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Avatar name={plainName} size="lg" />
+        <div className="min-w-0">
+          <p className="truncate text-body-lg font-semibold text-foreground">{item.dean}</p>
+          <p className="text-body-sm text-muted">{item.title}</p>
+          <div className="mt-2">
+            <StatusPill tone={STATUS[item.status].tone}>{STATUS[item.status].label}</StatusPill>
+          </div>
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Detail label="College">{item.college}</Detail>
+        </div>
+        <Detail label="Official email">
+          <a href={`mailto:${item.email}`} className="break-all text-foreground hover:underline">
+            {item.email}
+          </a>
+        </Detail>
+        <Detail label="Phone">
+          <a href={`tel:${item.phone.replace(/[^\d+]/g, "")}`} className="text-foreground hover:underline">
+            {item.phone}
+          </a>
+        </Detail>
+        <Detail label="Asked to join">{formatDate(item.submittedAt)}</Detail>
+        {item.decidedAt ? <Detail label={item.status === "approved" ? "Approved" : "Rejected"}>{formatDate(item.decidedAt)}</Detail> : null}
+      </dl>
+
+      {item.note ? (
+        <section className="rounded-xl border border-border-subtle bg-surface-muted/40 p-4">
+          <h3 className="text-caption font-semibold uppercase tracking-wide text-muted">Note for the record</h3>
+          <p className="mt-1.5 text-body-sm text-foreground/90">{item.note}</p>
+        </section>
+      ) : null}
+    </div>
   );
 }
