@@ -9,6 +9,7 @@ import { Container } from "@/components/ui/layout";
 import { Avatar } from "@/components/ui/avatar";
 import { DistrictStatus } from "@/components/vael/status";
 import { DistrictSearch } from "./DistrictSearch";
+import { ProfilePicker } from "./ProfilePicker";
 import {
   IconBell,
   IconBriefcase,
@@ -399,9 +400,8 @@ function MessagesMenu({
 const accountMenuItemClassName =
   "flex w-full rounded-sm px-3 py-2 text-left text-body-sm text-foreground hover:bg-surface-muted";
 
-// Identity is one generic profile shared across every district (see JoinIdentityPage) —
-// the account menu's "Profile" link always opens that one page, never a per-district
-// profile page, regardless of which district you're currently browsing.
+// The account menu's "Profile" opens a picker: a person has a separate profile in each
+// district they join, plus Vael Education.
 function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
   const toLight = theme === "dark";
@@ -418,22 +418,16 @@ function ThemeToggle() {
   );
 }
 
-function profileHrefForHandle(handle: string) {
-  return `${PRODUCT_HOME}/profile/${handle}`;
-}
-
 function AccountMenu({
   handle,
   displayName,
   avatarUrl,
-  profileHref,
   className,
   tone = "default",
 }: {
   handle: string;
   displayName: string;
   avatarUrl?: string;
-  profileHref: string;
   className?: string;
   /** Dark hero header. The menu sits on the near-black site, not the paper surface. */
   tone?: "default" | "dark";
@@ -443,6 +437,7 @@ function AccountMenu({
   const { signOut } = useCitySession();
   const menuId = useId();
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const currentDistrict = districtFromPath(location.pathname);
   const dark = tone === "dark";
@@ -509,14 +504,17 @@ function AccountMenu({
             <p className="truncate text-body-sm font-medium">{displayName}</p>
             <p className={cn("truncate text-caption", dark ? "text-white/55" : "text-muted")}>@{handle}</p>
           </div>
-          <Link
+          <button
+            type="button"
             role="menuitem"
-            to={profileHref}
             className={itemClassName}
-            onClick={() => setOpen(false)}
+            onClick={() => {
+              setOpen(false);
+              setPicking(true);
+            }}
           >
             Profile
-          </Link>
+          </button>
           <Link
             role="menuitem"
             to="/account"
@@ -566,6 +564,7 @@ function AccountMenu({
           </button>
         </div>
       ) : null}
+      <ProfilePicker open={picking} onClose={() => setPicking(false)} handle={handle} />
     </div>
   );
 }
@@ -879,7 +878,6 @@ export function CityShell() {
                   handle={session.handle}
                   displayName={vael.profile(session.handle)?.displayName || session.handle}
                   avatarUrl={vael.profile(session.handle)?.avatarUrl || DEFAULT_AVATAR_URL}
-                  profileHref={profileHrefForHandle(session.handle)}
                 />
                 <button
                   type="button"
@@ -899,7 +897,6 @@ export function CityShell() {
                     handle={session.handle}
                     displayName={vael.profile(session.handle)?.displayName || session.handle}
                     avatarUrl={vael.profile(session.handle)?.avatarUrl || DEFAULT_AVATAR_URL}
-                    profileHref={profileHrefForHandle(session.handle)}
                     className="hidden sm:block"
                     tone={darkNav ? "dark" : "default"}
                   />
